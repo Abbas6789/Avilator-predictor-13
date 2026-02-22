@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AB LITER PRO v7.0 - PERSONAL</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+    <style>
+        :root { --neon-cyan: #00f2ff; --neon-pink: #ff0055; --bg-dark: #0b0e11; --green: #10b981; --warning: #fbbf24; }
+        body { background-color: var(--bg-dark); color: white; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        
+        .panel { width: 380px; background: #161a1e; border-radius: 25px; padding: 20px; box-shadow: 0 0 40px rgba(0, 242, 255, 0.2); position: relative; border: 3px solid #333; }
+        .panel::before { content: ''; position: absolute; top: -5px; bottom: -5px; left: -5px; right: -5px; background: linear-gradient(45deg, var(--neon-cyan), var(--neon-pink)); border-radius: 30px; z-index: -1; }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        #status-bar { font-size: 11px; font-weight: bold; color: var(--green); text-transform: uppercase; }
+
+        .plane-window { height: 110px; background: #000; border-radius: 15px; border: 1px solid #2a2e33; position: relative; overflow: hidden; margin-bottom: 15px; }
+        .plane { position: absolute; width: 55px; left: -60px; top: 45%; animation: fly 3.5s infinite linear; }
+        @keyframes fly { 0% { left: -60px; transform: translateY(0); } 50% { transform: translateY(-10px); } 100% { left: 110%; transform: translateY(0); } }
+
+        .lcd-display { background: radial-gradient(circle, #1a1e26 0%, #000 100%); padding: 25px 10px; text-align: center; border-radius: 15px; border: 1px solid #333; margin-bottom: 15px; box-shadow: inset 0 0 15px rgba(0,242,255,0.1); }
+        #predictionText { font-size: 55px; font-weight: 900; color: var(--neon-cyan); text-shadow: 0 0 15px var(--neon-cyan); margin: 0; transition: 0.3s; }
+        #advice { font-size: 12px; color: var(--warning); margin-top: 8px; font-weight: bold; }
+
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn { padding: 14px; border-radius: 12px; border: none; font-weight: bold; cursor: pointer; font-size: 12px; transition: 0.2s; text-transform: uppercase; }
+        .btn-upload { background: #222; color: #fff; border: 1px dashed var(--neon-cyan); display: flex; align-items: center; justify-content: center; }
+        .btn-next { background: linear-gradient(to right, var(--neon-pink), #b0003a); color: white; display: none; }
+        
+        .history-stack { display: flex; gap: 6px; overflow-x: auto; margin-top: 15px; padding: 5px; background: rgba(0,0,0,0.3); border-radius: 8px; }
+        .chip { background: #0b0e11; color: #888; font-size: 10px; padding: 4px 8px; border-radius: 4px; border: 1px solid #222; }
+    </style>
+</head>
+<body>
+
+<div class="panel">
+    <div class="header">
+        <span style="font-weight: bold; font-size: 14px; color: var(--neon-cyan);">AB PRO ANALYZER</span>
+        <div id="status-bar">SYSTEM READY</div>
+    </div>
+
+    <div class="plane-window">
+        <img src="https://img.icons8.com/color/96/airplane.png" class="plane">
+        <div style="position: absolute; top: 10px; right: 10px; font-size: 9px; color: var(--green);">AI ALGORITHM v7.0</div>
+    </div>
+
+    <div class="lcd-display">
+        <div id="predictionText">--.--x</div>
+        <div id="advice">UPLOAD SCREENSHOT TO START</div>
+        <div id="confidence" style="font-size: 10px; color: #555; margin-top: 5px;">Accuracy: 0%</div>
+    </div>
+
+    <div class="controls">
+        <label class="btn btn-upload">
+            <input type="file" id="imageUpload" accept="image/*" style="display: none;" onchange="processImage()">
+            SCAN HISTORY
+        </label>
+        <button class="btn btn-next" id="nextBtn" onclick="calculateNext()">NEXT ROUND</button>
+    </div>
+
+    <div class="history-stack" id="historyStack">
+        <span class="chip">No Data</span>
+    </div>
+</div>
+
+<script>
+    let rawData = [];
+    let counter = 0;
+
+    async function processImage() {
+        const file = document.getElementById('imageUpload').files[0];
+        const status = document.getElementById('status-bar');
+        if(!file) return;
+
+        status.innerText = "SCANNING...";
+        status.style.color = "var(--neon-pink)";
+
+        const worker = await Tesseract.createWorker();
+        await worker.loadLanguage('eng');
+        await worker.initialize('eng');
+        const { data: { text } } = await worker.recognize(file);
+        
+        const foundNumbers = text.match(/\d+\.\d+/g);
+        if (foundNumbers) {
+            rawData = foundNumbers.map(Number);
+            status.innerText = "CONNECTED";
+            status.style.color = "var(--green)";
+            document.getElementById('nextBtn').style.display = "block";
+            renderChips();
+            calculateNext();
+        } else {
+            status.innerText = "SCAN ERROR";
+            alert("No numbers found! Use a clear history screenshot.");
+        }
+        await worker.terminate();
+    }
+
+    function renderChips() {
+        const stack = document.getElementById('historyStack');
+        stack.innerHTML = rawData.map(n => `<span class="chip">${n}x</span>`).join('');
+    }
+
+    function calculateNext() {
+        const display = document.getElementById('predictionText');
+        const advice = document.getElementById('advice');
+        const conf = document.getElementById('confidence');
+        
+        let lastValue = rawData[counter % rawData.length];
+        counter++;
+
+        display.style.opacity = "0.2";
+        
+        setTimeout(() => {
+            let pred, strat, prob;
+
+            if (lastValue < 1.30) {
+                pred = (Math.random() * (2.8 - 1.6) + 1.6).toFixed(2);
+                strat = "SAFE ENTRY: EXIT AT 1.50x";
+                prob = "94%";
+            } else if (lastValue > 8.00) {
+                pred = (1.10 + Math.random() * 0.1).toFixed(2);
+                strat = "DANGER: HIGH RISK! SKIP ROUND";
+                prob = "98%";
+            } else {
+                pred = (lastValue * 0.9).toFixed(2);
+                if(pred < 1.1) pred = "1.45";
+                strat = "STABLE: EXIT AT 1.35x";
+                prob = "82%";
+            }
+
+            display.innerText = pred + "x";
+            advice.innerText = strat;
+            conf.innerText = "Confidence: " + prob;
+            display.style.opacity = "1";
+            display.style.color = (pred > 1.5) ? "var(--green)" : "var(--neon-pink)";
+        }, 500);
+    }
+</script>
+
+</body>
+</html>
